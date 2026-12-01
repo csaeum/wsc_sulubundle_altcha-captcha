@@ -52,6 +52,9 @@ final class WSCSuluFormAltchaExtension extends Extension implements PrependExten
         $container->setParameter('wsc_sulu_form_altcha.algorithm', $config['algorithm']);
         $container->setParameter('wsc_sulu_form_altcha.cost', $config['cost']);
         $container->setParameter('wsc_sulu_form_altcha.expires', $config['expires']);
+        $container->setParameter('wsc_sulu_form_altcha.widget.auto', $config['widget']['auto']);
+        $container->setParameter('wsc_sulu_form_altcha.widget.hide_logo', $config['widget']['hide_logo']);
+        $container->setParameter('wsc_sulu_form_altcha.widget.hide_footer', $config['widget']['hide_footer']);
         $container->setAlias('wsc_sulu_form_altcha.replay_cache', $config['replay_cache_pool']);
 
         $loader = new PhpFileLoader($container, new FileLocator(\dirname(__DIR__, 2) . '/config'));

@@ -46,6 +46,39 @@ final class AltchaExtensionTest extends TestCase
         yield ['../de', 'en'];
     }
 
+    public function testDefaultWidgetAttributesKeepTheWidgetDefaults(): void
+    {
+        self::assertSame(['auto' => 'off'], (new AltchaExtension())->widgetAttributes());
+    }
+
+    public function testWidgetAttributesContainConfiguredOptions(): void
+    {
+        $attributes = (new AltchaExtension('onsubmit', true, true))->widgetAttributes();
+
+        self::assertSame('onsubmit', $attributes['auto']);
+        self::assertSame(
+            ['hideLogo' => true, 'hideFooter' => true],
+            json_decode($attributes['configuration'], true, 512, \JSON_THROW_ON_ERROR)
+        );
+    }
+
+    public function testWidgetAttributesOnlyHideWhatIsConfigured(): void
+    {
+        $attributes = (new AltchaExtension('off', false, true))->widgetAttributes();
+
+        self::assertSame(
+            ['hideFooter' => true],
+            json_decode($attributes['configuration'], true, 512, \JSON_THROW_ON_ERROR)
+        );
+    }
+
+    public function testRejectsUnknownAutoMode(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new AltchaExtension('always');
+    }
+
     public function testAssetsReferencedByTheThemeExist(): void
     {
         $root = \dirname(__DIR__, 2);

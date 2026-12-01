@@ -21,6 +21,8 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  */
 final class Configuration implements ConfigurationInterface
 {
+    public const AUTO_MODES = ['off', 'onload', 'onfocus', 'onsubmit'];
+
     public const ALGORITHMS = ['PBKDF2/SHA-256', 'PBKDF2/SHA-384', 'PBKDF2/SHA-512'];
 
     public function getConfigTreeBuilder(): TreeBuilder
@@ -54,6 +56,24 @@ final class Configuration implements ConfigurationInterface
                     ->cannotBeEmpty()
                     ->defaultValue('cache.app')
                     ->info('Service ID of a PSR-6 cache pool shared by all PHP workers.')
+                ->end()
+                ->arrayNode('widget')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->enumNode('auto')
+                            ->values(self::AUTO_MODES)
+                            ->defaultValue('off')
+                            ->info('When the widget starts solving: off (click on the checkbox), onload, onfocus or onsubmit.')
+                        ->end()
+                        ->booleanNode('hide_logo')
+                            ->defaultFalse()
+                            ->info('Hide the ALTCHA logo in the widget.')
+                        ->end()
+                        ->booleanNode('hide_footer')
+                            ->defaultFalse()
+                            ->info('Hide the footer with the link to altcha.org.')
+                        ->end()
+                    ->end()
                 ->end()
             ->end();
 

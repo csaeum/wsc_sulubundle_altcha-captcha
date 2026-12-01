@@ -15,6 +15,7 @@ namespace WSC\SuluFormAltchaBundle\Twig;
 
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
+use WSC\SuluFormAltchaBundle\DependencyInjection\Configuration;
 
 /**
  * Stellt dem Form-Theme die zur Sulu-Locale passende Sprache des Widgets bereit.
@@ -31,9 +32,38 @@ final class AltchaExtension extends AbstractExtension
         'zh' => 'zh-cn',
     ];
 
+    public function __construct(
+        private readonly string $auto = 'off',
+        private readonly bool $hideLogo = false,
+        private readonly bool $hideFooter = false,
+    ) {
+        if (!\in_array($auto, Configuration::AUTO_MODES, true)) {
+            throw new \InvalidArgumentException(sprintf('Unknown auto mode "%s".', $auto));
+        }
+    }
+
     public function getFunctions(): array
     {
-        return [new TwigFunction('wsc_altcha_language', $this->language(...))];
+        return [
+            new TwigFunction('wsc_altcha_language', $this->language(...)),
+            new TwigFunction('wsc_altcha_widget_attributes', $this->widgetAttributes(...)),
+        ];
+    }
+
+    /**
+     * @return array<string, string> HTML-Attribute des Widgets, abgeleitet aus der Bundle-Konfiguration
+     */
+    public function widgetAttributes(): array
+    {
+        $attributes = ['auto' => $this->auto];
+
+        $options = array_filter(['hideLogo' => $this->hideLogo, 'hideFooter' => $this->hideFooter]);
+
+        if ([] !== $options) {
+            $attributes['configuration'] = json_encode($options, \JSON_THROW_ON_ERROR);
+        }
+
+        return $attributes;
     }
 
     /**

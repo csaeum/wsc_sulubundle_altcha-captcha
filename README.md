@@ -96,9 +96,27 @@ sent by e-mail.
 | `cost`              | `5000`           | PBKDF2 iterations per attempt. Higher values cost more time.  |
 | `expires`           | `600`            | Lifetime of a challenge in seconds.                           |
 | `replay_cache_pool` | `cache.app`      | Service ID of the PSR-6 pool that remembers used solutions.   |
+| `widget.auto`       | `off`            | When solving starts: `off` (click), `onload`, `onfocus`, `onsubmit`. |
+| `widget.hide_logo`  | `false`          | Hides the ALTCHA logo.                                        |
+| `widget.hide_footer`| `false`          | Hides the footer with the link to altcha.org.                 |
 
 The browser needs between 500 and 1500 attempts per challenge, each with `cost` iterations.
 Argon2id and Scrypt are not supported.
+
+Widget options are set under `widget`:
+
+```yaml
+wsc_sulu_form_altcha:
+    hmac_key: '%env(ALTCHA_HMAC_KEY)%'
+    widget:
+        auto: onsubmit
+        hide_logo: true
+        hide_footer: true
+```
+
+With `onsubmit` the widget solves the challenge when the visitor sends the form, so no click on the
+checkbox is needed. Hiding logo and footer is allowed by the MIT license; the licence text stays in
+`public/altcha-<version>/LICENSE.txt`.
 
 The server rejects expired solutions. The widget reads the expiry from the challenge and has its own
 "expired" message, so choose `expires` long enough for visitors to fill in your form.

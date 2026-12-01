@@ -51,5 +51,10 @@ return static function (ContainerConfigurator $container): void {
         ->tag('sulu_form.dynamic.type', ['alias' => 'altcha']);
 
     $services->set(AltchaExtension::class)
+        ->args([
+            param('wsc_sulu_form_altcha.widget.auto'),
+            param('wsc_sulu_form_altcha.widget.hide_logo'),
+            param('wsc_sulu_form_altcha.widget.hide_footer'),
+        ])
         ->tag('twig.extension');
 };

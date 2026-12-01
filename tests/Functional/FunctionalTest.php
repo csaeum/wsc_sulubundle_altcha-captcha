@@ -127,6 +127,8 @@ final class FunctionalTest extends KernelTestCase
         self::assertStringContainsString('challenge="/altcha/challenge"', $html);
         self::assertStringContainsString('name="form[captcha]"', $html);
         self::assertStringContainsString('language="de"', $html);
+        self::assertStringContainsString(' auto="off"', $html);
+        self::assertStringNotContainsString('configuration=', $html);
         self::assertStringContainsString('altcha-3.6.0/i18n/de.js', $html);
         self::assertStringContainsString('class="width-full"', $html);
         self::assertStringContainsString('<li', $html);

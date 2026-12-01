@@ -1,13 +1,13 @@
 ---
 name: wsc-sulu-form-altcha-bundle-status
-description: "Schritte 1 bis 7 umgesetzt, manuelle Captcha-Abnahme und Commit offen"
+description: "Schritte 1 bis 7 committet, Widget-Optionen auf feature/widget-options in Arbeit"
 updated: 2026-12-01
 ---
 
 ## Aktueller Stand — 2026-12-01
 
 **Aktives Issue:** noch keines
-**Nächster Schritt:** Christian löst das Captcha selbst auf `/altcha-test/1` der Testumgebung (siehe „Offene Abnahme“), danach Commit auf `feature/bundle-skeleton` (nach OK)
+**Nächster Schritt:** Widget-Optionen (`widget.auto`, `hide_logo`, `hide_footer`) auf `feature/widget-options` committen (nach OK), danach optionaler Rate-Limiter fürs Absenden (Vorschlag), dann Git-Setup-Check Punkt 1 (GitHub-Mirror)
 **Blocker / Offene Fragen:**
 - Forgejo-CI, GitHub-Mirror, GitHub-Release-Workflow und Dependabot fehlen bzw. sind nicht geprüft
 - CI soll zusätzlich PHP 8.2 prüfen (Vorschlag, noch nicht bestätigt); bisher nur unter PHP 8.4 getestet, ebenso nur mit Symfony 7.4
@@ -23,11 +23,11 @@ updated: 2026-12-01
 
 ### Offene Abnahme
 
-Von Hand zu prüfen: Häkchen setzen, absenden (Erfolg), dieselbe Lösung erneut senden (Ablehnung, z. B. Anfrage in den Entwicklerwerkzeugen wiederholen).
-Außerdem offen: Formular-Builder in der Admin-Oberfläche ansehen (bisher nur über die Admin-API geprüft) und Caching mit einer echten Sulu-Seite samt HTTP-Cache.
+Live bestätigt: Absenden mit echtem Widget, Replay derselben Lösung wird abgelehnt (422, Cache-Eintrag vorhanden), Widget-Optionen im Browser (Logo und Footer ausgeblendet).
+Noch offen: Formular-Builder in der Admin-Oberfläche ansehen (bisher nur über die Admin-API geprüft), Caching mit einer echten Sulu-Seite samt HTTP-Cache, `widget.auto: onsubmit` mit echter Lösung.
 
-**Warum:** Die KI darf CAPTCHAs im Browser nicht lösen. Gültig und Replay sind durch Unit- und Functional-Tests abgedeckt, aber nicht mit dem echten Widget.
-**Anwenden:** Erst danach die Definition of Done aus `Projekt.md` als erfüllt ansehen.
+**Warum:** Die KI darf CAPTCHAs im Browser nicht lösen.
+**Anwenden:** Erst danach die Definition of Done aus `Projekt.md` komplett als erfüllt ansehen.
 
 ### Testumgebung
 
@@ -44,6 +44,7 @@ Tests, PHPStan und CS-Fixer laufen mit den Werkzeugen des Sulu-Projekts.
 - Es gilt `Projekt.md`: Paket `wsc/sulu-form-altcha-bundle`, Namespace `WSC\SuluFormAltchaBundle`, PHP ab 8.2
 - In `src/` liegt nur PHP; `config/`, `templates/`, `translations/`, `public/`, `tests/` im Root
 - Alle Frontend-Dateien liegen fest im Bundle, zur Laufzeit wird nichts von CDN oder Cloud geholt. Falls das je nötig wird: lokal ausliefern und cachen, die Stundenzahl vorher mit Christian klären
+- Widget-Optionen: `hideLogo`/`hideFooter` gehen beim Widget 3.6.0 nur über das Attribut `configuration` (JSON), `auto` ist ein eigenes Attribut. Standard `auto: off` wie beim Widget, damit sich nichts ändert (Frosh nutzt `onsubmit`)
 - Widget 3.6.0 statt 3.7.0, weil 3.7.0 noch keine zwei Wochen alt war
 - Replay-Schutz zusätzlich mit `symfony/lock` (PSR-6 ist nicht atomar), Vorbild Frosh-Plugin
 - Widget-Feldname ist der echte Symfony-Feldname statt `altcha` wie in `Projekt.md`
