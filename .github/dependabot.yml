@@ -1,0 +1,19 @@
+# Dependabot: only Composer. The workflows use no external actions, and no Dockerfiles exist.
+# GitHub is a mirror of Forgejo: updates are made in Forgejo, Dependabot pull requests on GitHub
+# are only hints (the push mirror deletes their branches). The reliable channel are the
+# Dependabot alerts in the GitHub repository settings.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Same rule as for the CI tools: no releases younger than two weeks
+    cooldown:
+      default-days: 14
+    # The bundle is a library with ranges like "^7.4 || ^8.0": widen them, do not raise the minimum
+    versioning-strategy: widen
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
