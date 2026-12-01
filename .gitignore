@@ -1,0 +1,30 @@
+# Abhängigkeiten
+/vendor/
+/node_modules/
+
+# Das Bundle ist eine Bibliothek und committet kein Lock-File
+/composer.lock
+
+# Symfony / Cache
+/var/
+/.env.local
+/.env.*.local
+
+# PHPUnit
+/.phpunit.cache/
+/.phpunit.result.cache
+/phpunit.xml.bak
+
+# php-cs-fixer
+/.php-cs-fixer.cache
+
+# JS-Logs
+npm-debug.log
+yarn-error.log
+
+# PHPStorm: .idea/ wird bewusst getrackt, nur Module-Dateien werden ignoriert
+*.iml
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
