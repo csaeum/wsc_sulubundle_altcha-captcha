@@ -1,0 +1,31 @@
+{#
+ # This file is part of WSC Sulu Form Altcha Bundle.
+ #
+ # (c) Christian Säum <Christian.Saeum@Web-SEO-Consulting.eu> - Web-SEO-Consulting.eu
+ #
+ # This source file is subject to the GNU Affero General Public License v3
+ # that is bundled with this source code in the file LICENSE.
+ #}
+{% extends '@SuluForm/themes/basic.html.twig' %}
+
+{# Without this block the field would be rendered like a hidden field: no wrapper, no errors. #}
+{%- block altcha_row -%}
+    <div class="{{ block('sulu_form_row_class_name') }}">
+        {{- form_label(form) -}}
+        {{- form_widget(form) -}}
+        {{- form_errors(form) -}}
+    </div>
+{%- endblock altcha_row -%}
+
+{# The challenge is fetched by the widget and never rendered, so the page stays cacheable. #}
+{# The submitted value is never rendered either: every page view needs a new solution. #}
+{%- block altcha_widget -%}
+    {%- set asset_path = 'bundles/wscsuluformaltcha/altcha-3.6.0/' -%}
+    {%- set language = wsc_altcha_language(app.request.locale) -%}
+    <link rel="stylesheet" href="{{ asset(asset_path ~ 'altcha.css') }}">
+    <script type="module" src="{{ asset(asset_path ~ 'wsc-altcha.js') }}"></script>
+    {%- if language != 'en' -%}
+        <script type="module" src="{{ asset(asset_path ~ 'i18n/' ~ language ~ '.js') }}"></script>
+    {%- endif -%}
+    <altcha-widget id="{{ id }}" challenge="{{ path('wsc_altcha_challenge') }}" name="{{ full_name }}" language="{{ language }}"></altcha-widget>
+{%- endblock altcha_widget -%}

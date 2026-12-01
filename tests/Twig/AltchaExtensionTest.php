@@ -1,0 +1,62 @@
+<?php
+
+/*
+ * This file is part of WSC Sulu Form Altcha Bundle.
+ *
+ * (c) Christian Säum <Christian.Saeum@Web-SEO-Consulting.eu> - Web-SEO-Consulting.eu
+ *
+ * This source file is subject to the GNU Affero General Public License v3
+ * that is bundled with this source code in the file LICENSE.
+ */
+
+declare(strict_types=1);
+
+namespace WSC\SuluFormAltchaBundle\Tests\Twig;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use WSC\SuluFormAltchaBundle\Twig\AltchaExtension;
+
+final class AltchaExtensionTest extends TestCase
+{
+    #[DataProvider('locales')]
+    public function testMapsLocaleToAnAvailableWidgetLanguage(string $locale, string $expected): void
+    {
+        self::assertSame($expected, (new AltchaExtension())->language($locale));
+    }
+
+    /**
+     * @return iterable<array{string, string}>
+     */
+    public static function locales(): iterable
+    {
+        yield ['de', 'de'];
+        yield ['de_at', 'de'];
+        yield ['de-CH', 'de'];
+        yield ['en_gb', 'en'];
+        yield ['fr', 'fr-fr'];
+        yield ['fr_ca', 'fr-ca'];
+        yield ['es', 'es-es'];
+        yield ['pt_br', 'pt-br'];
+        yield ['pt', 'pt-pt'];
+        yield ['zh', 'zh-cn'];
+        yield ['no', 'nb'];
+        yield ['xx', 'en'];
+        yield ['', 'en'];
+        yield ['../de', 'en'];
+    }
+
+    public function testAssetsReferencedByTheThemeExist(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        $theme = (string) file_get_contents($root . '/templates/form/altcha_theme.html.twig');
+
+        self::assertSame(1, preg_match("#'bundles/wscsuluformaltcha/(altcha-[0-9.]+/)'#", $theme, $matches));
+
+        foreach (['altcha.css', 'altcha.min.js', 'pbkdf2.worker.js', 'wsc-altcha.js', 'i18n/de.js', 'LICENSE.txt'] as $file) {
+            self::assertFileExists($root . '/public/' . $matches[1] . $file);
+        }
+
+        self::assertDirectoryExists(AltchaExtension::I18N_DIRECTORY);
+    }
+}

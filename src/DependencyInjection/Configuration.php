@@ -1,0 +1,62 @@
+<?php
+
+/*
+ * This file is part of WSC Sulu Form Altcha Bundle.
+ *
+ * (c) Christian Säum <Christian.Saeum@Web-SEO-Consulting.eu> - Web-SEO-Consulting.eu
+ *
+ * This source file is subject to the GNU Affero General Public License v3
+ * that is bundled with this source code in the file LICENSE.
+ */
+
+declare(strict_types=1);
+
+namespace WSC\SuluFormAltchaBundle\DependencyInjection;
+
+use Symfony\Component\Config\Definition\Builder\TreeBuilder;
+use Symfony\Component\Config\Definition\ConfigurationInterface;
+
+/**
+ * Definiert die Konfigurationsoptionen unter "wsc_sulu_form_altcha".
+ */
+final class Configuration implements ConfigurationInterface
+{
+    public const ALGORITHMS = ['PBKDF2/SHA-256', 'PBKDF2/SHA-384', 'PBKDF2/SHA-512'];
+
+    public function getConfigTreeBuilder(): TreeBuilder
+    {
+        $treeBuilder = new TreeBuilder('wsc_sulu_form_altcha');
+
+        $treeBuilder->getRootNode()
+            ->children()
+                // No cannotBeEmpty(): Symfony rejects env placeholders on such nodes.
+                // The runtime value has to be checked by the consuming service.
+                ->scalarNode('hmac_key')
+                    ->isRequired()
+                    ->info('Secret used to sign challenges, e.g. "%env(ALTCHA_HMAC_KEY)%".')
+                ->end()
+                ->enumNode('algorithm')
+                    ->values(self::ALGORITHMS)
+                    ->defaultValue('PBKDF2/SHA-256')
+                    ->info('Key derivation algorithm of the proof of work.')
+                ->end()
+                ->integerNode('cost')
+                    ->min(1)
+                    ->defaultValue(5000)
+                    ->info('Key derivation iterations per attempt. Higher values make solving slower.')
+                ->end()
+                ->integerNode('expires')
+                    ->min(1)
+                    ->defaultValue(600)
+                    ->info('Lifetime of a challenge in seconds.')
+                ->end()
+                ->scalarNode('replay_cache_pool')
+                    ->cannotBeEmpty()
+                    ->defaultValue('cache.app')
+                    ->info('Service ID of a PSR-6 cache pool shared by all PHP workers.')
+                ->end()
+            ->end();
+
+        return $treeBuilder;
+    }
+}
