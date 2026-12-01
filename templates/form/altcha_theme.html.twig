@@ -28,5 +28,6 @@
         <script type="module" src="{{ asset(asset_path ~ 'i18n/' ~ language ~ '.js') }}"></script>
     {%- endif -%}
     <altcha-widget id="{{ id }}" challenge="{{ path('wsc_altcha_challenge') }}" name="{{ full_name }}" language="{{ language }}"
-        {%- for name, value in wsc_altcha_widget_attributes() %} {{ name }}="{{ value }}"{% endfor %}></altcha-widget>
+        {%- set widget = wsc_altcha_widget_attributes() %} auto="{{ widget.auto }}"
+        {%- if widget.configuration is defined %} configuration="{{ widget.configuration }}"{% endif %}></altcha-widget>
 {%- endblock altcha_widget -%}

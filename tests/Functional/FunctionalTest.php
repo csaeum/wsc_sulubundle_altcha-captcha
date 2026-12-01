@@ -150,7 +150,12 @@ final class FunctionalTest extends KernelTestCase
         $errors = $form->getErrors();
         self::assertCount(1, $errors);
 
-        return $errors->current()->getMessage();
+        foreach ($errors as $error) {
+            // @phpstan-ignore method.notFound (Symfony 7.4 documents FormError|FormErrorIterator here, 8 only FormError)
+            return $error->getMessage();
+        }
+
+        self::fail('The form has no error.');
     }
 
     private function handle(Request $request): Response
