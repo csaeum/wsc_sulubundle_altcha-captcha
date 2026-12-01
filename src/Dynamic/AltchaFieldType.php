@@ -44,9 +44,23 @@ final class AltchaFieldType implements FormFieldTypeInterface
         $options['mapped'] = false;
         $options['required'] = false;
         // Replaces the NotBlank constraint of SuluFormBundle to avoid two messages for one problem.
-        $options['constraints'] = [new AltchaValid()];
+        $translation = $field->getTranslation($locale);
+        $options['constraints'] = [new AltchaValid(
+            attempts: $this->integerOption($translation?->getOption('rate_limit_attempts')),
+            minutes: $this->integerOption($translation?->getOption('rate_limit_minutes')),
+            // Independent of the locale: all languages of a form share one counter.
+            scope: (string) ($field->getId() ?? $field->getKey()),
+        )];
 
         $builder->add($field->getKey(), AltchaType::class, $options);
+    }
+
+    /**
+     * Leere oder ungültige Eingaben aus dem Admin bedeuten "Standard der Konfiguration".
+     */
+    private function integerOption(mixed $value): ?int
+    {
+        return \is_numeric($value) ? (int) $value : null;
     }
 
     public function getDefaultValue(FormField $field, string $locale): mixed

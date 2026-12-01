@@ -1,3 +1,4 @@
 {
-    "wsc_altcha.invalid": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte lösen Sie sie erneut."
+    "wsc_altcha.invalid": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte lösen Sie sie erneut.",
+    "wsc_altcha.rate_limited": "Zu viele Versuche. Bitte warten Sie einen Moment und versuchen Sie es erneut."
 }

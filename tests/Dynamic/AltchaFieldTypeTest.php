@@ -20,6 +20,7 @@ use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Forms;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Validator\Constraint;
@@ -31,6 +32,7 @@ use Symfony\Component\Validator\ConstraintValidatorInterface;
 use Symfony\Component\Validator\Validation;
 use WSC\SuluFormAltchaBundle\Dynamic\AltchaFieldType;
 use WSC\SuluFormAltchaBundle\Form\Type\AltchaType;
+use WSC\SuluFormAltchaBundle\Service\SubmitRateLimiter;
 use WSC\SuluFormAltchaBundle\Tests\Support\PayloadFactory;
 use WSC\SuluFormAltchaBundle\Validator\AltchaValid;
 use WSC\SuluFormAltchaBundle\Validator\AltchaValidValidator;
@@ -60,6 +62,39 @@ final class AltchaFieldTypeTest extends TestCase
         $constraints = $field->getConfig()->getOption('constraints');
         self::assertCount(1, $constraints);
         self::assertInstanceOf(AltchaValid::class, $constraints[0]);
+    }
+
+    public function testPassesFormSettingsToTheConstraint(): void
+    {
+        $constraint = $this->constraintFor(['rate_limit_attempts' => '3', 'rate_limit_minutes' => 5]);
+
+        self::assertSame(3, $constraint->attempts);
+        self::assertSame(5, $constraint->minutes);
+        self::assertSame('captcha', $constraint->scope);
+    }
+
+    public function testEmptyFormSettingsMeanTheDefault(): void
+    {
+        foreach ([[], ['rate_limit_attempts' => '', 'rate_limit_minutes' => null], ['rate_limit_attempts' => 'abc']] as $options) {
+            $constraint = $this->constraintFor($options);
+
+            self::assertNull($constraint->attempts);
+            self::assertNull($constraint->minutes);
+        }
+    }
+
+    public function testZeroAttemptsAreKeptToDisableTheLimit(): void
+    {
+        self::assertSame(0, $this->constraintFor(['rate_limit_attempts' => 0])->attempts);
+    }
+
+    public function testScopeUsesTheFieldIdWhenAvailable(): void
+    {
+        $field = new FormField();
+        $field->setKey('captcha');
+        (new \ReflectionProperty(FormField::class, 'id'))->setValue($field, 42);
+
+        self::assertSame('42', $this->constraintFor([], $field)->scope);
     }
 
     public function testSubmitWithValidSolutionIsValid(): void
@@ -98,6 +133,27 @@ final class AltchaFieldTypeTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $translationOptions
+     */
+    private function constraintFor(array $translationOptions, ?FormField $field = null): AltchaValid
+    {
+        $field ??= new FormField();
+        $field->setKey('captcha');
+
+        $translation = $field->getTranslation('de', true);
+        $translation->setOptions($translationOptions);
+
+        $builder = Forms::createFormFactoryBuilder()->getFormFactory()->createBuilder(FormType::class);
+        (new AltchaFieldType())->build($builder, $field, 'de', []);
+
+        $constraints = $builder->get('captcha')->getOption('constraints');
+        self::assertIsArray($constraints);
+        self::assertInstanceOf(AltchaValid::class, $constraints[0]);
+
+        return $constraints[0];
+    }
+
+    /**
      * @param array<string, mixed> $options
      *
      * @return FormInterface<mixed>
@@ -108,6 +164,7 @@ final class AltchaFieldTypeTest extends TestCase
             PayloadFactory::service(),
             new ArrayAdapter(),
             new LockFactory(new InMemoryStore()),
+            new SubmitRateLimiter(new ArrayAdapter(), new LockFactory(new InMemoryStore()), new RequestStack(), false, 2, 1),
         );
 
         $factory = new class ($altchaValidator) implements ConstraintValidatorFactoryInterface {

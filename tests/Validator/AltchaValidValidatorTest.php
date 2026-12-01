@@ -21,14 +21,17 @@ use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\ConstraintValidatorFactoryInterface;
 use Symfony\Component\Validator\ConstraintValidatorInterface;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use WSC\SuluFormAltchaBundle\Service\SubmitRateLimiter;
 use WSC\SuluFormAltchaBundle\Tests\Support\PayloadFactory;
 use WSC\SuluFormAltchaBundle\Validator\AltchaValid;
 use WSC\SuluFormAltchaBundle\Validator\AltchaValidValidator;
@@ -194,6 +197,51 @@ final class AltchaValidValidatorTest extends TestCase
         self::assertCount(1, $validator->validate(PayloadFactory::encode(PayloadFactory::solve()), new AltchaValid()));
     }
 
+    public function testAttemptOverTheSubmitLimitIsRejectedWithItsOwnMessage(): void
+    {
+        $limiter = $this->submitLimiter(enabled: true, limit: 1);
+        $validator = $this->validator($this->cache, $limiter);
+
+        self::assertCount(0, $validator->validate(PayloadFactory::encode(PayloadFactory::solve()), new AltchaValid()));
+
+        $violations = $validator->validate(PayloadFactory::encode(PayloadFactory::solve()), new AltchaValid());
+
+        self::assertCount(1, $violations);
+        self::assertSame('wsc_altcha.rate_limited', $violations[0]?->getMessageTemplate());
+    }
+
+    public function testRejectedAttemptDoesNotConsumeTheSolution(): void
+    {
+        $payload = PayloadFactory::solve();
+        $value = PayloadFactory::encode($payload);
+        $key = 'wsc_altcha_used_' . hash('sha256', $payload['challenge']['signature']);
+
+        $validator = $this->validator($this->cache, $this->submitLimiter(enabled: true, limit: 1));
+        $validator->validate('', new AltchaValid());
+        self::assertCount(1, $validator->validate($value, new AltchaValid()));
+
+        self::assertFalse($this->cache->hasItem($key));
+    }
+
+    public function testFailedAttemptsCountTowardsTheSubmitLimit(): void
+    {
+        $validator = $this->validator($this->cache, $this->submitLimiter(enabled: true, limit: 2));
+
+        self::assertSame('wsc_altcha.invalid', $this->firstMessage($validator->validate('x', new AltchaValid())));
+        self::assertSame('wsc_altcha.invalid', $this->firstMessage($validator->validate('x', new AltchaValid())));
+        self::assertSame('wsc_altcha.rate_limited', $this->firstMessage($validator->validate('x', new AltchaValid())));
+    }
+
+    public function testConstraintSettingsOverrideTheDefaultLimit(): void
+    {
+        $validator = $this->validator($this->cache, $this->submitLimiter(enabled: false));
+        $constraint = new AltchaValid(attempts: 1, minutes: 5, scope: 'contact');
+
+        $validator->validate('x', $constraint);
+
+        self::assertSame('wsc_altcha.rate_limited', $this->firstMessage($validator->validate('x', $constraint)));
+    }
+
     public function testViolationUsesTranslationKey(): void
     {
         $violations = $this->validator($this->cache)->validate('', new AltchaValid());
@@ -207,9 +255,28 @@ final class AltchaValidValidatorTest extends TestCase
         return 0 === \count($this->validator($this->cache)->validate($value, new AltchaValid()));
     }
 
-    private function validator(CacheItemPoolInterface $cache): ValidatorInterface
+    private function firstMessage(ConstraintViolationListInterface $violations): ?string
     {
-        $altchaValidator = new AltchaValidValidator(PayloadFactory::service(), $cache, $this->lockFactory);
+        foreach ($violations as $violation) {
+            return (string) $violation->getMessageTemplate();
+        }
+
+        return null;
+    }
+
+    private function submitLimiter(bool $enabled, int $limit = 2): SubmitRateLimiter
+    {
+        return new SubmitRateLimiter(new ArrayAdapter(), $this->lockFactory, new RequestStack(), $enabled, $limit, 1);
+    }
+
+    private function validator(CacheItemPoolInterface $cache, ?SubmitRateLimiter $limiter = null): ValidatorInterface
+    {
+        $altchaValidator = new AltchaValidValidator(
+            PayloadFactory::service(),
+            $cache,
+            $this->lockFactory,
+            $limiter ?? $this->submitLimiter(enabled: false),
+        );
 
         $factory = new class ($altchaValidator) implements ConstraintValidatorFactoryInterface {
             public function __construct(private readonly ConstraintValidator $validator)

@@ -37,6 +37,36 @@ final class ConfigurationTest extends TestCase
         self::assertSame(['auto' => 'onsubmit', 'hide_logo' => true, 'hide_footer' => true], $config['widget']);
     }
 
+    public function testSubmitRateLimitIsOffByDefaultWithTwoAttemptsPerMinute(): void
+    {
+        $config = $this->process(['hmac_key' => 'k']);
+
+        self::assertSame(
+            ['enabled' => false, 'limit' => 2, 'interval_minutes' => 1],
+            $config['submit_rate_limit'],
+        );
+    }
+
+    public function testSubmitRateLimitCanBeConfigured(): void
+    {
+        $config = $this->process([
+            'hmac_key' => 'k',
+            'submit_rate_limit' => ['enabled' => true, 'limit' => 5, 'interval_minutes' => 10],
+        ]);
+
+        self::assertSame(
+            ['enabled' => true, 'limit' => 5, 'interval_minutes' => 10],
+            $config['submit_rate_limit'],
+        );
+    }
+
+    public function testRejectsSubmitRateLimitBelowOne(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        $this->process(['hmac_key' => 'k', 'submit_rate_limit' => ['limit' => 0]]);
+    }
+
     public function testRejectsUnknownAutoMode(): void
     {
         $this->expectException(InvalidConfigurationException::class);

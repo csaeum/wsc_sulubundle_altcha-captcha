@@ -22,4 +22,23 @@ use Symfony\Component\Validator\Constraint;
 final class AltchaValid extends Constraint
 {
     public string $message = 'wsc_altcha.invalid';
+
+    public string $rateLimitMessage = 'wsc_altcha.rate_limited';
+
+    /**
+     * @param int|null    $attempts Absendeversuche pro Zeitfenster, null = Standard der Konfiguration, 0 = aus
+     * @param int|null    $minutes  Länge des Zeitfensters in Minuten, null = Standard der Konfiguration
+     * @param string      $scope    Kennung des Formulars für den Zähler
+     * @param string[]|null $groups
+     */
+    public function __construct(
+        public ?int $attempts = null,
+        public ?int $minutes = null,
+        public string $scope = 'default',
+        ?array $groups = null,
+        mixed $payload = null,
+    ) {
+        // Named arguments: the signature of the parent constructor differs between Symfony 7.4 and 8.
+        parent::__construct(groups: $groups, payload: $payload);
+    }
 }

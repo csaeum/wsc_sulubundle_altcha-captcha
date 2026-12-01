@@ -1,13 +1,13 @@
 ---
 name: wsc-sulu-form-altcha-bundle-status
-description: "Schritte 1 bis 7 committet, Widget-Optionen auf feature/widget-options in Arbeit"
+description: "Bundle und Widget-Optionen in main, Submit-Rate-Limit auf feature/submit-rate-limit fertig zum Commit"
 updated: 2026-12-01
 ---
 
 ## Aktueller Stand — 2026-12-01
 
 **Aktives Issue:** noch keines
-**Nächster Schritt:** Widget-Optionen (`widget.auto`, `hide_logo`, `hide_footer`) auf `feature/widget-options` committen (nach OK), danach optionaler Rate-Limiter fürs Absenden (Vorschlag), dann Git-Setup-Check Punkt 1 (GitHub-Mirror)
+**Nächster Schritt:** Submit-Rate-Limit committen (nach OK), dann `feature/ci-setup`: erst `composer install` im Bundle allein im DDEV ausprobieren, dann Forgejo-Workflow (PHP 8.2, 8.3, 8.4; Runner-Labels `ubuntu-latest` und `docker`), GitHub-Release-Workflow, Dependabot
 **Blocker / Offene Fragen:**
 - Forgejo-CI, GitHub-Mirror, GitHub-Release-Workflow und Dependabot fehlen bzw. sind nicht geprüft
 - CI soll zusätzlich PHP 8.2 prüfen (Vorschlag, noch nicht bestätigt); bisher nur unter PHP 8.4 getestet, ebenso nur mit Symfony 7.4
@@ -44,6 +44,7 @@ Tests, PHPStan und CS-Fixer laufen mit den Werkzeugen des Sulu-Projekts.
 - Es gilt `Projekt.md`: Paket `wsc/sulu-form-altcha-bundle`, Namespace `WSC\SuluFormAltchaBundle`, PHP ab 8.2
 - In `src/` liegt nur PHP; `config/`, `templates/`, `translations/`, `public/`, `tests/` im Root
 - Alle Frontend-Dateien liegen fest im Bundle, zur Laufzeit wird nichts von CDN oder Cloud geholt. Falls das je nötig wird: lokal ausliefern und cachen, die Stundenzahl vorher mit Christian klären
+- Submit-Rate-Limit: Standard aus (`enabled: false`), 2 Versuche pro Minute, Zähler pro Formular-Feld und IP im `replay_cache_pool`. Pro Formular im Admin überschreibbar (Werte liegen in `options` der Feldübersetzung, also pro Sprache); 0 = aus. Grenzen stehen in der Zähler-ID, eine Änderung im Admin startet einen neuen Zähler
 - Widget-Optionen: `hideLogo`/`hideFooter` gehen beim Widget 3.6.0 nur über das Attribut `configuration` (JSON), `auto` ist ein eigenes Attribut. Standard `auto: off` wie beim Widget, damit sich nichts ändert (Frosh nutzt `onsubmit`)
 - Widget 3.6.0 statt 3.7.0, weil 3.7.0 noch keine zwei Wochen alt war
 - Replay-Schutz zusätzlich mit `symfony/lock` (PSR-6 ist nicht atomar), Vorbild Frosh-Plugin

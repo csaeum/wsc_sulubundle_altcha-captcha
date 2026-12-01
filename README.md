@@ -96,6 +96,9 @@ sent by e-mail.
 | `cost`              | `5000`           | PBKDF2 iterations per attempt. Higher values cost more time.  |
 | `expires`           | `600`            | Lifetime of a challenge in seconds.                           |
 | `replay_cache_pool` | `cache.app`      | Service ID of the PSR-6 pool that remembers used solutions.   |
+| `submit_rate_limit.enabled` | `false`   | Limits form submissions per client IP (see below).            |
+| `submit_rate_limit.limit` | `2`          | Submit attempts per interval.                                 |
+| `submit_rate_limit.interval_minutes` | `1` | Length of the interval in minutes.                       |
 | `widget.auto`       | `off`            | When solving starts: `off` (click), `onload`, `onfocus`, `onsubmit`. |
 | `widget.hide_logo`  | `false`          | Hides the ALTCHA logo.                                        |
 | `widget.hide_footer`| `false`          | Hides the footer with the link to altcha.org.                 |
@@ -137,6 +140,31 @@ framework:
 Behind a reverse proxy or CDN, configure
 [trusted proxies](https://symfony.com/doc/current/deployment/proxies.html). Otherwise all visitors
 share one limit.
+
+## Limit form submissions
+
+The challenge limit above only protects your server. To limit how often a visitor can **submit** a
+form, activate the submit limit:
+
+```yaml
+wsc_sulu_form_altcha:
+    hmac_key: '%env(ALTCHA_HMAC_KEY)%'
+    submit_rate_limit:
+        enabled: true
+        limit: 2
+        interval_minutes: 1
+```
+
+- Counted per form and client IP, with a sliding window. Every attempt counts, also failed ones.
+  An attempt over the limit shows an error at the field and stores nothing. It does not use up the solution.
+- In the admin, every Altcha field has **Max. attempts** and **Interval (minutes)**. Empty means the
+  default of the configuration, `0` switches the limit off for this form. A value in the admin also
+  works if `enabled` is `false`. The values belong to the language of the field.
+- The counters live in the `replay_cache_pool`: clearing the pool resets them, and with several servers
+  the pool must be shared (see below).
+- Visitors behind one shared IP (for example a company network) share one counter. A visitor who
+  mistyped something may have to wait up to one interval.
+- Behind a proxy, configure trusted proxies, as for the challenge limit.
 
 ## Replay protection
 

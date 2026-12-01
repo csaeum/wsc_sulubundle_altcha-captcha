@@ -1,3 +1,7 @@
 {
-    "wsc_altcha.type": "Altcha (spam protection)"
+    "wsc_altcha.type": "Altcha (spam protection)",
+    "wsc_altcha.rate_limit_attempts": "Max. attempts",
+    "wsc_altcha.rate_limit_minutes": "Interval (minutes)",
+    "wsc_altcha.rate_limit_attempts_info": "Submit attempts per visitor in the interval. Empty = default from the configuration, 0 = no limit for this form.",
+    "wsc_altcha.rate_limit_minutes_info": "Length of the interval. Empty = default from the configuration."
 }

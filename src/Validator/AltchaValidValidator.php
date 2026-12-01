@@ -19,6 +19,7 @@ use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 use WSC\SuluFormAltchaBundle\Service\AltchaService;
+use WSC\SuluFormAltchaBundle\Service\SubmitRateLimiter;
 use WSC\SuluFormAltchaBundle\Service\VerifiedSolution;
 
 /**
@@ -32,6 +33,7 @@ final class AltchaValidValidator extends ConstraintValidator
         private readonly AltchaService $altchaService,
         private readonly CacheItemPoolInterface $replayCache,
         private readonly LockFactory $lockFactory,
+        private readonly SubmitRateLimiter $submitRateLimiter,
     ) {
     }
 
@@ -39,6 +41,13 @@ final class AltchaValidValidator extends ConstraintValidator
     {
         if (!$constraint instanceof AltchaValid) {
             throw new UnexpectedTypeException($constraint, AltchaValid::class);
+        }
+
+        // Every attempt counts, successful or not. A rejected attempt does not touch the solution.
+        if (!$this->submitRateLimiter->accept($constraint->scope, $constraint->attempts, $constraint->minutes)) {
+            $this->context->buildViolation($constraint->rateLimitMessage)->addViolation();
+
+            return;
         }
 
         // Unlike most constraints, empty values are violations: a captcha is never optional.

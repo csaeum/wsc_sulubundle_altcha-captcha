@@ -1,3 +1,4 @@
 {
-    "wsc_altcha.invalid": "The security check failed. Please solve it again."
+    "wsc_altcha.invalid": "The security check failed. Please solve it again.",
+    "wsc_altcha.rate_limited": "Too many attempts. Please wait a moment and try again."
 }

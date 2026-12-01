@@ -66,4 +66,16 @@
             <title>sulu_form.title</title>
         </meta>
     </property>
+    <property name="options/rate_limit_attempts" type="number" colspan="3">
+        <meta>
+            <title>wsc_altcha.rate_limit_attempts</title>
+            <info_text>wsc_altcha.rate_limit_attempts_info</info_text>
+        </meta>
+    </property>
+    <property name="options/rate_limit_minutes" type="number" colspan="3">
+        <meta>
+            <title>wsc_altcha.rate_limit_minutes</title>
+            <info_text>wsc_altcha.rate_limit_minutes_info</info_text>
+        </meta>
+    </property>
 </properties>

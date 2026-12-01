@@ -15,6 +15,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use WSC\SuluFormAltchaBundle\Controller\ChallengeController;
 use WSC\SuluFormAltchaBundle\Dynamic\AltchaFieldType;
 use WSC\SuluFormAltchaBundle\Service\AltchaService;
+use WSC\SuluFormAltchaBundle\Service\SubmitRateLimiter;
 use WSC\SuluFormAltchaBundle\Twig\AltchaExtension;
 use WSC\SuluFormAltchaBundle\Validator\AltchaValidValidator;
 
@@ -39,11 +40,22 @@ return static function (ContainerConfigurator $container): void {
         ])
         ->tag('controller.service_arguments');
 
+    $services->set(SubmitRateLimiter::class)
+        ->args([
+            service('wsc_sulu_form_altcha.replay_cache'),
+            service('lock.factory'),
+            service('request_stack'),
+            param('wsc_sulu_form_altcha.submit_rate_limit.enabled'),
+            param('wsc_sulu_form_altcha.submit_rate_limit.limit'),
+            param('wsc_sulu_form_altcha.submit_rate_limit.interval_minutes'),
+        ]);
+
     $services->set(AltchaValidValidator::class)
         ->args([
             service(AltchaService::class),
             service('wsc_sulu_form_altcha.replay_cache'),
             service('lock.factory'),
+            service(SubmitRateLimiter::class),
         ])
         ->tag('validator.constraint_validator');
 

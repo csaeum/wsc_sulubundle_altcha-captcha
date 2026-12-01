@@ -1,3 +1,7 @@
 {
-    "wsc_altcha.type": "Altcha (Spamschutz)"
+    "wsc_altcha.type": "Altcha (Spamschutz)",
+    "wsc_altcha.rate_limit_attempts": "Max. Versuche",
+    "wsc_altcha.rate_limit_minutes": "Zeitfenster (Minuten)",
+    "wsc_altcha.rate_limit_attempts_info": "Absendeversuche pro Besucher im Zeitfenster. Leer = Standard aus der Konfiguration, 0 = keine Begrenzung für dieses Formular.",
+    "wsc_altcha.rate_limit_minutes_info": "Länge des Zeitfensters. Leer = Standard aus der Konfiguration."
 }
