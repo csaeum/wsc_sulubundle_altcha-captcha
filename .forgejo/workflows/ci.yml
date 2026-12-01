@@ -1,0 +1,155 @@
+# ci.yml - WSC Sulu Form Altcha Bundle - START
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # Gate: PHP – Composer, Code-Stil (PHP-CS-Fixer), Analyse (PHPStan Level 8),
+  # Tests (PHPUnit) und Abhängigkeiten (composer audit). Das Bundle verspricht
+  # PHP ab 8.2 und Symfony 7.4 oder 8: Composer wählt je nach PHP-Version die
+  # passende Symfony-Version (PHP 8.2/8.3 -> 7.4, ab PHP 8.4 -> 8.x), die
+  # Matrix prüft also beide Linien. Composer mit fest eingetragener SHA256-
+  # Prüfsumme. Keine Datenbank nötig.
+  # ----------------------------------------------------------------------------
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    container:
+      image: php:${{ matrix.php }}-cli
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMPOSER_VERSION: 2.10.3
+      COMPOSER_SHA256: 7a2d379d5b8ffdaa028580ef26494c36d2feef4b178d3dd1473a4dbc5e17c8d6
+      COMPOSER_ALLOW_SUPERUSER: "1"
+      COMPOSER_NO_INTERACTION: "1"
+    steps:
+      - name: Werkzeuge (git, unzip, Composer)
+        run: |
+          timeout 300 apt-get update -qq
+          timeout 300 apt-get install -y -qq --no-install-recommends git unzip ca-certificates >/dev/null
+          curl -fsSL -o /usr/local/bin/composer "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.phar"
+          echo "${COMPOSER_SHA256}  /usr/local/bin/composer" | sha256sum -c --quiet
+          chmod +x /usr/local/bin/composer
+          # Default 128M is too small for PHPStan with the Sulu dependency tree
+          printf 'memory_limit=1G\ndefault_socket_timeout=1200\n' > /usr/local/etc/php/conf.d/ci.ini
+          php --version | head -1
+          composer --version
+
+      - name: Checkout (ohne externe Action)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL="${GITHUB_SERVER_URL/:\/\//://token:${GITHUB_TOKEN}@}"
+          git init -q .
+          git remote add origin "${URL}/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "${GITHUB_REF}"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Abhängigkeiten installieren
+        run: composer install --no-progress --prefer-dist
+
+      - name: composer.json validieren
+        if: ${{ !cancelled() }}
+        run: composer validate --strict
+
+      - name: Abhängigkeiten prüfen (composer audit)
+        if: ${{ !cancelled() }}
+        run: |
+          # The bundle is a library and commits no lock file: audit what composer install resolved
+          composer audit --locked
+
+      - name: Code-Stil (PHP-CS-Fixer)
+        if: ${{ !cancelled() }}
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+      - name: Analyse (PHPStan Level 8)
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Tests (PHPUnit)
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpunit
+
+  # ----------------------------------------------------------------------------
+  # Gate: Sicherheit – Secrets (Gitleaks), Schwachstellen/Fehlkonfiguration
+  # (Trivy) und Code-Muster (Semgrep). Werkzeuge mit festen Versionen direkt
+  # per Shell, Binärdateien mit fest eingetragener SHA256-Prüfsumme. Jeder Scan
+  # läuft, auch wenn ein vorheriger rot war – so sieht man alle Befunde.
+  # ----------------------------------------------------------------------------
+  sicherheit:
+    runs-on: ubuntu-latest
+    container:
+      image: python:3.13
+    defaults:
+      run:
+        shell: bash
+    env:
+      SEMGREP_VERSION: 1.178.0
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      TRIVY_VERSION: 0.74.0
+      TRIVY_SHA256: 2ae6fe3ee734b7fdf11335663e18c75ea12dccc76062f09f164a3b0f8be4371a
+    steps:
+      - name: Checkout mit voller Historie (ohne externe Action)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # No --depth: Gitleaks scans the complete history
+          URL="${GITHUB_SERVER_URL/:\/\//://token:${GITHUB_TOKEN}@}"
+          git init -q .
+          git remote add origin "${URL}/${GITHUB_REPOSITORY}.git"
+          git fetch -q origin "${GITHUB_REF}"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Werkzeuge installieren
+        run: |
+          BIN="${RUNNER_TEMP:-/tmp}/bin"
+          mkdir -p "${BIN}"
+          cd "${BIN}"
+          curl -fsSL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          curl -fsSL -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          rm -f ./*.tar.gz
+          echo "${BIN}" >> "${GITHUB_PATH}"
+          pip install --quiet --disable-pip-version-check --root-user-action=ignore \
+            "semgrep==${SEMGREP_VERSION}"
+
+      - name: Secrets in der Git-Historie (Gitleaks)
+        if: ${{ !cancelled() }}
+        run: gitleaks git --redact --no-banner --verbose .
+
+      - name: Schwachstellen und Fehlkonfiguration (Trivy)
+        if: ${{ !cancelled() }}
+        env:
+          # ghcr.io denies the anonymous DB download from the runner and Trivy does not
+          # fall back on DENIED, so Aqua's official mirror goes first
+          TRIVY_DB_REPOSITORY: mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2
+        run: |
+          # Secrets are covered by Gitleaks – only packages and configuration here
+          trivy fs --quiet --scanners vuln,misconfig --severity HIGH,CRITICAL \
+            --exit-code 1 --skip-dirs .git .
+
+      - name: Code-Muster (Semgrep)
+        if: ${{ !cancelled() }}
+        run: |
+          semgrep scan --metrics off --error \
+            --config p/php --config p/phpcs-security-audit --config p/security-audit .
+# ci.yml - WSC Sulu Form Altcha Bundle - END
