@@ -1,0 +1,121 @@
+# release.yml - WSC Sulu Form Altcha Bundle - START
+name: Release
+
+# Second check stage, runs only for release tags (see AI-Rules: "Tags & Releases").
+# The first stage (lint, analysis, tests, secret and code scans) runs on every push in Forgejo.
+# Here the same tests run once more on independent infrastructure, composer audit uses the
+# advisories of the day of the release, and the tag itself is checked.
+# CodeQL is left out on purpose: it does not support PHP, and the shipped widget is unchanged
+# third-party code.
+
+on:
+  push:
+    tags:
+      - 'v[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # Gate: the tag must be annotated, follow vJJJJ-MM-X and point to a commit on main.
+  # ----------------------------------------------------------------------------
+  tag:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout mit voller Historie (ohne externe Action)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL="${GITHUB_SERVER_URL/:\/\//://x-access-token:${GITHUB_TOKEN}@}"
+          git init -q .
+          git remote add origin "${URL}/${GITHUB_REPOSITORY}.git"
+          git fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+${GITHUB_REF}:${GITHUB_REF}"
+
+      - name: Tag pruefen
+        run: |
+          if ! [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]{4}-(0[1-9]|1[0-2])-[1-9][0-9]*$ ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match vJJJJ-MM-X"
+            exit 1
+          fi
+          if [ "$(git cat-file -t "${GITHUB_REF}")" != "tag" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is not annotated"
+            exit 1
+          fi
+          COMMIT="$(git rev-parse "${GITHUB_REF}^{commit}")"
+          if ! git merge-base --is-ancestor "${COMMIT}" refs/remotes/origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} points to ${COMMIT}, which is not on main"
+            exit 1
+          fi
+          echo "Tag ${GITHUB_REF_NAME} ok, commit ${COMMIT}"
+
+  # ----------------------------------------------------------------------------
+  # Gate: tests, analysis and audit on PHP 8.2 to 8.5 (Symfony 7.4 and 8), as in
+  # .forgejo/workflows/ci.yml. Composer with a pinned SHA256 checksum.
+  # ----------------------------------------------------------------------------
+  php:
+    needs: tag
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+    container:
+      image: php:${{ matrix.php }}-cli
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMPOSER_VERSION: 2.10.3
+      COMPOSER_SHA256: 7a2d379d5b8ffdaa028580ef26494c36d2feef4b178d3dd1473a4dbc5e17c8d6
+      COMPOSER_ALLOW_SUPERUSER: "1"
+      COMPOSER_NO_INTERACTION: "1"
+    steps:
+      - name: Werkzeuge (git, unzip, Composer)
+        run: |
+          timeout 300 apt-get update -qq
+          timeout 300 apt-get install -y -qq --no-install-recommends git unzip ca-certificates >/dev/null
+          curl -fsSL -o /usr/local/bin/composer "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.phar"
+          echo "${COMPOSER_SHA256}  /usr/local/bin/composer" | sha256sum -c --quiet
+          chmod +x /usr/local/bin/composer
+          printf 'memory_limit=1G\ndefault_socket_timeout=1200\n' > /usr/local/etc/php/conf.d/ci.ini
+          php --version | head -1
+          composer --version
+
+      - name: Checkout (ohne externe Action)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL="${GITHUB_SERVER_URL/:\/\//://x-access-token:${GITHUB_TOKEN}@}"
+          git init -q .
+          git remote add origin "${URL}/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "${GITHUB_REF}"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Abhängigkeiten installieren
+        run: composer install --no-progress --prefer-dist
+
+      - name: composer.json validieren
+        if: ${{ !cancelled() }}
+        run: composer validate --strict
+
+      - name: Abhängigkeiten prüfen (composer audit)
+        if: ${{ !cancelled() }}
+        run: composer audit --locked
+
+      - name: Code-Stil (PHP-CS-Fixer)
+        if: ${{ !cancelled() }}
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+      - name: Analyse (PHPStan Level 8)
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Tests (PHPUnit)
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpunit
+# release.yml - WSC Sulu Form Altcha Bundle - END
