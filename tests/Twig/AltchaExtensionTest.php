@@ -84,10 +84,12 @@ final class AltchaExtensionTest extends TestCase
         $root = \dirname(__DIR__, 2);
         $theme = (string) file_get_contents($root . '/templates/form/altcha_theme.html.twig');
 
-        self::assertSame(1, preg_match("#'bundles/wscsuluformaltcha/(altcha-[0-9.]+/)'#", $theme, $matches));
+        // No array offsets: the inferred type of preg_match() groups differs between PHPStan versions.
+        $directory = (string) preg_replace("#\\A.*'bundles/wscsuluformaltcha/(altcha-[0-9.]+/)'.*\\z#s", '$1', $theme);
+        self::assertMatchesRegularExpression('#\\Aaltcha-[0-9.]+/\\z#', $directory);
 
         foreach (['altcha.css', 'altcha.min.js', 'pbkdf2.worker.js', 'wsc-altcha.js', 'i18n/de.js', 'LICENSE.txt'] as $file) {
-            self::assertFileExists($root . '/public/' . $matches[1] . $file);
+            self::assertFileExists($root . '/public/' . $directory . $file);
         }
 
         self::assertDirectoryExists(AltchaExtension::I18N_DIRECTORY);

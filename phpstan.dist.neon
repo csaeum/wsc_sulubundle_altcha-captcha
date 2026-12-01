@@ -4,3 +4,9 @@ parameters:
         - src
         - config
         - tests
+    # The bundle supports Symfony 7.4 and 8: AbstractType is generic in 7.4 only.
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        -
+            identifier: generics.notGeneric
+            path: src/Form/Type/AltchaType.php

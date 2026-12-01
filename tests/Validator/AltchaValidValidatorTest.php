@@ -227,9 +227,13 @@ final class AltchaValidValidatorTest extends TestCase
     {
         $validator = $this->validator($this->cache, $this->submitLimiter(enabled: true, limit: 2));
 
-        self::assertSame('wsc_altcha.invalid', $this->firstMessage($validator->validate('x', new AltchaValid())));
-        self::assertSame('wsc_altcha.invalid', $this->firstMessage($validator->validate('x', new AltchaValid())));
-        self::assertSame('wsc_altcha.rate_limited', $this->firstMessage($validator->validate('x', new AltchaValid())));
+        $messages = [];
+
+        for ($attempt = 0; $attempt < 3; ++$attempt) {
+            $messages[] = $this->firstMessage($validator->validate('x', new AltchaValid()));
+        }
+
+        self::assertSame(['wsc_altcha.invalid', 'wsc_altcha.invalid', 'wsc_altcha.rate_limited'], $messages);
     }
 
     public function testConstraintSettingsOverrideTheDefaultLimit(): void
