@@ -90,6 +90,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           URL="${GITHUB_SERVER_URL/:\/\//://x-access-token:${GITHUB_TOKEN}@}"
+          # The workspace belongs to the runner user, git runs as root in the container
+          git config --global --add safe.directory "${PWD}"
           git init -q .
           git remote add origin "${URL}/${GITHUB_REPOSITORY}.git"
           git fetch -q --depth 1 origin "${GITHUB_REF}"
